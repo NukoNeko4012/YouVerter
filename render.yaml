@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: youverter
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: CONVERSION_TIMEOUT_SECONDS
+        value: "120"

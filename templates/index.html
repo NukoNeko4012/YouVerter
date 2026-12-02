@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouVerter | メディア変換</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #0c1220; color: #eef3ff; min-height: 100vh; display: grid; place-items: center; }
+    main { width: min(520px, calc(100vw - 48px)); padding: 34px; background: #172238; border: 1px solid #2c3d58; border-radius: 18px; }
+    h1 { margin: 0 0 8px; font-size: 2rem; }
+    p { color: #b9c7da; line-height: 1.6; }
+    label { display: block; margin: 22px 0 8px; font-weight: 600; }
+    input, select, button { box-sizing: border-box; width: 100%; padding: 13px; border-radius: 9px; font: inherit; }
+    input, select { border: 1px solid #405270; color: #fff; background: #10192a; }
+    button { margin-top: 22px; background: #6c9cff; color: #0a1831; border: 0; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #status { min-height: 24px; }
+    small { color: #aabbd3; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>YouVerter</h1>
+    <p>動画・音声ファイルを別の形式に変換できます。</p>
+    <form id="form">
+      <label for="file">変換するファイル</label>
+      <input id="file" name="file" type="file" accept=".mp4,.mov,.mkv,.webm,.avi,.mpeg,.mpg,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus" required>
+      <label for="format">変換後の形式</label>
+      <select id="format" name="format">
+        <option value="mp4">MP4（動画）</option>
+        <option value="webm">WebM（動画）</option>
+        <option value="mkv">MKV（動画）</option>
+        <option value="mp3">MP3（音声）</option>
+        <option value="wav">WAV（音声）</option>
+        <option value="m4a">M4A（音声）</option>
+        <option value="ogg">OGG（音声）</option>
+      </select>
+      <button id="submit" type="submit">変換してダウンロード</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <small>アップロード上限 {{ max_mb }} MB。変換ファイルは一時処理し、保存しません。自分が使用権限を持つファイルだけを利用してください。</small>
+  </main>
+  <script>
+    const form = document.getElementById("form");
+    const file = document.getElementById("file");
+    const format = document.getElementById("format");
+    const status = document.getElementById("status");
+    const submit = document.getElementById("submit");
+    const video = new Set(["mp4", "webm", "mkv"]);
+    file.addEventListener("change", () => {
+      const ext = file.files[0]?.name.split(".").pop()?.toLowerCase();
+      for (const option of format.options) {
+        option.disabled = !["mp4","mov","mkv","webm","avi","mpeg","mpg"].includes(ext) && video.has(option.value);
+      }
+      if (format.selectedOptions[0]?.disabled) format.value = "mp3";
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!file.files.length) return;
+      submit.disabled = true;
+      status.textContent = "変換しています…";
+      try {
+        const response = await fetch("/convert", { method: "POST", body: new FormData(form) });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || "変換できませんでした。");
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const stem = file.files[0].name.replace(/\.[^.]+$/, "");
+        a.download = stem + "." + format.value;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        status.textContent = "変換が完了しました。";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
